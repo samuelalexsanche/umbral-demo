@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { SealCheck, UserFocus, ArrowsClockwise, Sparkle, ArrowRight } from "@phosphor-icons/react/dist/ssr";
+import { SealCheck, UserFocus, Buildings, Handshake, ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import HeroSearch from "@/components/site/HeroSearch";
 import { Developments, Featured, OrgsRow } from "@/components/site/HomeSections";
 import JsonLd from "@/components/JsonLd";
 import { CREDITS, SEED } from "@/lib/seed";
 import { LatestNews } from "@/components/site/HomeSections";
 import { FxTicker } from "@/components/site/News";
-import CityPair from "@/components/site/CityPair";
+import { asset } from "@/lib/format";
 import { SITE } from "@/lib/format";
 
 const FAQ = [
@@ -63,15 +63,15 @@ export default function Home() {
       <section className="mt-24 bg-slate text-paper">
         <div className="mx-auto grid max-w-[1400px] gap-12 px-4 py-20 sm:px-6 lg:grid-cols-[0.9fr_1.1fr]">
           <div className="grid content-start gap-5">
-            <h2 className="font-display text-4xl font-semibold leading-[1.05] tracking-tight text-balance sm:text-5xl">Lo que cambia cuando la desarrolladora publica directo.</h2>
-            <p className="max-w-[44ch] text-paper/75">Los portales de clasificados mezclan anuncios repetidos, precios viejos y vendedores que no contestan. Aquí cada inmueble tiene dueño y responsable.</p>
+            <h2 className="font-display text-4xl font-semibold leading-[1.05] tracking-tight text-balance sm:text-5xl">Lo que cambia cuando exploras tu nuevo hogar e inversión con Umbral.</h2>
+            <p className="max-w-[44ch] text-paper/75">Encuentra las mejores opciones del mercado inmobiliario desde una plataforma que te brinda confianza y seguridad.</p>
           </div>
           <ul className="grid gap-px overflow-hidden rounded-[16px] bg-paper/10 sm:grid-cols-2">
             {[
-              { i: SealCheck, t: "Desarrolladoras verificadas", d: "Solo publican desarrolladoras aprobadas. La calificación de confianza y el sello verde son públicos." },
-              { i: UserFocus, t: "Asesores aprobados", d: "Te atiende un asesor de Umbral. Nadie se da de alta solo: cada asesor pasa por aprobación." },
-              { i: ArrowsClockwise, t: "Inventario que se mueve", d: "Las unidades disponibles se actualizan desde el panel de la desarrolladora; lo vendido se marca como agotado." },
-              { i: Sparkle, t: "Un asistente por desarrolladora", d: "Resuelve dudas de créditos, visitas y entregas con la información que la propia empresa cargó." },
+              { i: SealCheck, t: "Desarrolladoras verificadas", d: "Colaboramos con las mejores desarrolladoras del país. El sello verde es nuestra señal de calidad y confianza." },
+              { i: UserFocus, t: "Asesores aprobados", d: "Los mejores asesores están en Umbral, capacitados para atenderte en cada proyecto." },
+              { i: Buildings, t: "El mejor inventario", d: "Encuentra el departamento ideal para vivir o invertir, en las mejores ubicaciones de la ciudad." },
+              { i: Handshake, t: "Te acompañamos en cada paso", d: "Resolvemos tus dudas sobre inversiones, créditos y formas de pago, y te acompañamos hasta recibir tus llaves." },
             ].map(({ i: Icon, t, d }) => (
               <li key={t} className="grid gap-3 bg-slate p-6">
                 <Icon size={28} className="text-brick-soft" />
@@ -121,7 +121,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto mt-24 max-w-[1400px] px-4 sm:px-6">
-        <h2 className="mb-6 font-display text-3xl font-semibold tracking-tight sm:text-4xl">Quién publica en Umbral</h2>
+        <h2 className="mb-6 font-display text-3xl font-semibold tracking-tight sm:text-4xl">Quienes publican sus desarrollos en Umbral</h2>
         <OrgsRow />
       </section>
 
@@ -143,15 +143,19 @@ export default function Home() {
       <section className="mx-auto mt-24 max-w-[1400px] px-4 sm:px-6">
         <div className="grid items-center gap-8 overflow-hidden rounded-[22px] bg-ink p-8 text-paper sm:p-12 lg:grid-cols-[1.2fr_1fr]">
           <div className="grid gap-4">
-            <h2 className="font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">¿Eres desarrollador o asesor?</h2>
-            <p className="font-semibold text-brick-soft">¿Te interesa colaborar con Umbral Inmobiliario?</p>
-            <p className="max-w-[52ch] text-paper/75">Súmate a nuestra red de aliados. Como desarrollador encontrarás un aliado comercial para promover y vender tus proyectos; como asesor, una amplia cartera de inventario, material de venta, academia y la oportunidad de colaborar con las mejores desarrolladoras del país.</p>
+            <h2 className="font-display text-4xl font-semibold tracking-tight text-balance sm:text-6xl">¿Eres desarrollador o asesor?</h2>
+            <p className="text-xl font-semibold text-brick-soft sm:text-2xl">¿Te interesa colaborar con Umbral Inmobiliario?</p>
+            <p className="max-w-[52ch] text-lg text-paper/80">Súmate a nuestra red de aliados. Como desarrollador encontrarás un aliado comercial para promover y vender tus proyectos; como asesor, una amplia cartera de inventario, material de venta, academia y la oportunidad de colaborar con las mejores desarrolladoras del país.</p>
             <div className="flex flex-wrap gap-3">
               <Link href="/publica-tus-desarrollos/" className="press inline-flex h-12 items-center gap-2 rounded-full bg-brick px-6 font-semibold text-white hover:bg-brick-d">Para desarrolladores <ArrowRight size={18} /></Link>
               <Link href="/asesores/" className="press inline-flex h-12 items-center gap-2 rounded-full border border-paper/30 px-6 font-semibold text-paper hover:border-paper">Soy asesor</Link>
             </div>
           </div>
-          <CityPair className="aspect-[4/3] lg:aspect-square" />
+          <figure className="grid gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={asset("/img/ciudades/catedral-guadalajara.webp")} alt="Catedral de Guadalajara de noche" loading="lazy" className="aspect-[4/3] w-full rounded-[14px] object-cover lg:aspect-square" />
+            <figcaption className="text-[11px] opacity-60">Foto: <a href="https://commons.wikimedia.org/wiki/File:Catedral_de_Guadalajara_en_la_noche_08-09-2022.jpg" target="_blank" rel="noopener noreferrer" className="underline">Alejan98</a>, dominio público (CC0)</figcaption>
+          </figure>
         </div>
       </section>
     </>

@@ -10,6 +10,7 @@ export const CONNECT = [
   "'self'",
   "https://api.coinbase.com",
   "https://open.er-api.com",
+  "https://api.gold-api.com",
   "https://umbral-agente.mattera.workers.dev",
   supa,
   supaWs,

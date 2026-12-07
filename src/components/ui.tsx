@@ -145,10 +145,16 @@ export function Empty({ title, children, action }: { title: string; children?: R
 export function Logo({ className, light }: { className?: string; light?: boolean }) {
   return (
     <span className={cx("inline-flex items-center gap-2", className)}>
-      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden>
-        <rect x="1" y="1" width="24" height="24" rx="7" fill={light ? "#f3f3ef" : "#15181c"} />
-        <path d="M8 20V11a5 5 0 0 1 10 0v9" fill="none" stroke={light ? "#15181c" : "#f3f3ef"} strokeWidth="2.2" />
-        <path d="M5 20.5h16" stroke="#b4441a" strokeWidth="2.6" strokeLinecap="round" />
+      {/* Puerta de Umbral con la cerradura dentro: dos piezas que cierran el trato (asesor y cliente). */}
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden>
+        <rect x="1" y="1" width="30" height="30" rx="8" fill={light ? "#f3f3ef" : "#15181c"} />
+        <path d="M8.5 27.5V14.5a7.5 7.5 0 0 1 15 0v13" fill="none" stroke={light ? "#15181c" : "#f3f3ef"} strokeWidth="2.2" />
+        <g fill="none" stroke="#d9622d" strokeWidth="2">
+          <path d="M14.4 11.6a3.3 3.3 0 1 0 3.2 0" />
+          <path d="M14.6 17.6L13.4 24h3.6" />
+          <path d="M17.4 17.6l1.1 5.6" />
+        </g>
+        <path d="M6 27.5h20" stroke={light ? "#15181c" : "#f3f3ef"} strokeWidth="2.2" strokeLinecap="round" />
       </svg>
       <span className={cx("font-display text-[21px] font-semibold tracking-[-0.03em]", light ? "text-paper" : "text-ink")}>umbral</span>
     </span>

@@ -8,13 +8,13 @@ import { useFavs } from "@/lib/favs";
 import { resetDemo, useSessionUser } from "@/lib/db";
 import { REMOTE } from "@/lib/backend";
 import { Button, Logo, cx } from "../ui";
+import { FxCarousel } from "./News";
 
 const NAV = [
   { href: "/inmuebles/", label: "Inmuebles" },
   { href: "/desarrolladoras/", label: "Desarrolladoras" },
   { href: "/creditos/", label: "Créditos" },
   { href: "/noticias/", label: "Noticias" },
-  { href: "/asesores/", label: "Asesores" },
 ];
 
 export function DemoBanner() {
@@ -56,6 +56,7 @@ export function SiteHeader() {
               {n.label}
             </Link>
           ))}
+          <FxCarousel className="ml-2" />
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <Link href="/guardados/" className="press relative grid size-10 place-items-center rounded-full text-ink-2 hover:bg-sunk hover:text-ink" aria-label={`Guardados (${mounted ? favs.length : 0})`}>
@@ -63,19 +64,25 @@ export function SiteHeader() {
             {mounted && favs.length > 0 && <span className="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-brick px-1 text-[10px] font-bold leading-4 text-white">{favs.length}</span>}
           </Link>
           <span className="hidden sm:block">
-            {mounted && me && <Button href="/panel/" variant="dark" size="sm"><UserCircle size={18} /> Mi panel</Button>}
+            {/* Acceso solo para asesores y desarrolladoras; ya con sesión, lleva directo al panel. */}
+            {mounted && me ? (
+              <Button href="/panel/" variant="dark" size="sm"><UserCircle size={18} /> Mi panel</Button>
+            ) : (
+              <Button href="/acceso/" variant="dark" size="sm"><UserCircle size={18} /> Acceso</Button>
+            )}
           </span>
           <button className="press grid size-10 place-items-center rounded-full hover:bg-sunk lg:hidden" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? "Cerrar menú" : "Abrir menú"}>
             {open ? <X size={22} /> : <List size={22} />}
           </button>
         </div>
       </div>
+      <div className="flex justify-center border-t border-line/60 py-1.5 lg:hidden"><FxCarousel /></div>
       {open && (
         <nav className="border-t border-line bg-paper px-4 pb-5 pt-2 lg:hidden" aria-label="Menú">
           {NAV.map((n) => (
             <Link key={n.href} href={n.href} className="block border-b border-line py-3.5 font-display text-xl font-semibold">{n.label}</Link>
           ))}
-          {me && <Link href="/panel/" className="block py-3.5 font-display text-xl font-semibold text-brick">Mi panel</Link>}
+          <Link href={me ? "/panel/" : "/acceso/"} className="block py-3.5 font-display text-xl font-semibold text-brick">{me ? "Mi panel" : "Acceso para asesores y desarrolladoras"}</Link>
         </nav>
       )}
     </header>

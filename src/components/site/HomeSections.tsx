@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, SealCheck } from "@phosphor-icons/react";
+import { SealCheck } from "@phosphor-icons/react";
 import { useDB } from "@/lib/db";
 import { available, devHref, isSeededListing, orgHref, orgOf, orgStats } from "@/lib/queries";
 import { asset, deliveryLabel, moneyShort } from "@/lib/format";
@@ -50,25 +50,26 @@ export function Developments() {
   );
 }
 
+/** Quién publica: solo el logotipo de cada desarrolladora y su sello verde (pedido del cliente, 7-dic). */
 export function OrgsRow() {
   const db = useDB();
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {db.orgs.filter((o) => o.status === "activa").map((o) => {
-        const st = orgStats(db, o.id);
-        return (
-          <Link key={o.id} href={orgHref(o)} className="press flex items-center gap-3 rounded-[14px] border border-line bg-card p-4 hover:border-ink-3">
-            <OrgLogo org={o} size={46} />
-            <div className="min-w-0">
-              <p className="flex items-center gap-1.5 truncate font-semibold">
-                {o.name} {o.verified && <SealCheck size={16} weight="fill" className="shrink-0 text-ok" aria-label="Verificada" />}
-              </p>
-              <p className="text-sm text-ink-2">{st.desarrollosEnVenta} desarrollos en venta · {st.inmuebles} inmuebles{o.seal ? " · Sello verde" : ""}</p>
-            </div>
-            <ArrowRight size={18} className="ml-auto shrink-0 text-ink-3" />
-          </Link>
-        );
-      })}
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+      {db.orgs.filter((o) => o.status === "activa").map((o) => (
+        <Link key={o.id} href={orgHref(o)} aria-label={`${o.name}${o.seal ? ", sello verde" : ""}`} title={o.name} className="press lift relative grid aspect-[4/3] place-items-center rounded-[16px] border border-line bg-card p-6 hover:border-ink-3">
+          {o.logoWide ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={asset(o.logoWide)} alt="" className="max-h-16 w-auto max-w-full object-contain" />
+          ) : (
+            <OrgLogo org={o} size={72} />
+          )}
+          {o.seal && (
+            <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-ok/10 px-2 py-1 text-[11px] font-semibold text-ok">
+              <SealCheck size={14} weight="fill" /> Sello verde
+            </span>
+          )}
+        </Link>
+      ))}
     </div>
   );
 }

@@ -9,7 +9,14 @@ Actualizado el 25-nov-2026. Lo que se puede hacer sin decisiones de Alex o del c
 3. **Variables del sitio en GitHub** (Settings → Secrets and variables → Actions → *Variables*): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` y `NEXT_PUBLIC_SITE_URL`. El workflow ya las lee; en cuanto existan, el sitio usa la base real y desaparecen los botones de prueba.
 4. **Worker del agente** (ya desplegado con la versión endurecida). Para que lea los datos de Supabase y no los del navegador, agrégale dos variables en Cloudflare (Workers → umbral-agente → Settings → Variables): `SUPABASE_URL` y `SUPABASE_ANON_KEY`. Cuando haya dominio, también `ALLOWED_ORIGINS` (por ejemplo `https://umbral.mx,https://www.umbral.mx`).
 5. **Recomendado:** una regla de *Rate Limiting* de Cloudflare sobre `umbral-agente.mattera.workers.dev/chat` (por ejemplo, 30 por minuto por IP). El freno actual vive en la memoria del Worker y se reinicia.
-6. **Recomendado:** activar MFA (TOTP) para las cuentas de administrador en Supabase Auth.
+6. **UDIS y CETES en el carrusel de divisas** (pedido de César, 7-dic): saca un token gratuito de la API de Banxico en https://www.banxico.org.mx/SieAPIRest/service/v1/token y guárdalo en el Worker:
+
+   ```bash
+   cd worker && npx wrangler secret put BANXICO_TOKEN
+   ```
+
+   Sin token, el carrusel muestra dólar, dólar canadiense, euro, oro y plata; con el token aparecen solos las UDIS y los CETES a 28 días.
+7. **Recomendado:** activar MFA (TOTP) para las cuentas de administrador en Supabase Auth.
 
 ## César / Umbral (decisiones del cliente)
 
@@ -19,8 +26,9 @@ Actualizado el 25-nov-2026. Lo que se puede hacer sin decisiones de Alex o del c
 4. **Crédito directo:** en qué proyectos de Grupo Casillas aplica. No se marcó ninguno para no inventar.
 5. **Datos de Grupo Casillas** pendientes (lista completa en `docs/produccion.md`): precios vigentes, inventario real, direcciones, fechas de entrega, contacto, logo en vector, brochures, historia, criterios del Sello verde y tasas bancarias reales.
 6. **Aviso de privacidad** (LFPDPPP): los formularios guardan nombre, teléfono y correo. Hace falta el texto del aviso y quién es el responsable de los datos; la liga se agrega al pie y junto a cada formulario.
-7. **Fotos propias de las ciudades**, si las tienen, para quitar las de Wikimedia y su crédito.
-8. **Los 4 desarrollos extra** (Punta Norte, Altos del Parque, Altos Las Praderas, Punta Foresta) y la sincronización del inventario (hoy es una foto del 9-nov).
+7. **Logotipo:** se aplicó una propuesta (puerta en arco con la cerradura de dos piezas, colores de la paleta). Si César manda su versión final en vector, se reemplaza en `src/components/ui.tsx` y `public/icon.svg`.
+8. **Fotos propias de las ciudades**, si las tienen, para quitar las de Wikimedia y su crédito.
+9. **Los 4 desarrollos extra** (Punta Norte, Altos del Parque, Altos Las Praderas, Punta Foresta) y la sincronización del inventario (hoy es una foto del 9-nov).
 
 ## Sabido y aceptado
 

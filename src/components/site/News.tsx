@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { safeUrl } from "@/lib/sanitize";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { formatIndicator, useIndicators } from "@/lib/indicadores";
 import { ArrowUpRight, CurrencyDollar } from "@phosphor-icons/react";
 import type { Article, ArticleCategory } from "@/lib/types";
 import { useDB, useHydrated } from "@/lib/db";
@@ -47,80 +48,62 @@ export function ArticleCard({ a }: { a: Article }) {
   );
 }
 
-type Fx = { usd: number; eur: number; cad: number; at: number };
-
-/** Cotización al momento (Coinbase, sin llave, se actualiza cada minuto). Si falla, usa la referencia diaria de open.er-api. */
-async function fetchFx(): Promise<Fx> {
-  try {
-    const r = await fetch("https://api.coinbase.com/v2/exchange-rates?currency=USD", { cache: "no-store" });
-    const j = await r.json();
-    const mxn = Number(j.data.rates.MXN), eur = Number(j.data.rates.EUR), cad = Number(j.data.rates.CAD);
-    if (!(mxn > 0 && eur > 0 && cad > 0)) throw new Error();
-    return { usd: mxn, eur: mxn / eur, cad: mxn / cad, at: Date.now() };
-  } catch {
-    const j = await (await fetch("https://open.er-api.com/v6/latest/MXN")).json();
-    if (j.result !== "success") throw new Error();
-    return { usd: 1 / j.rates.USD, eur: 1 / j.rates.EUR, cad: 1 / j.rates.CAD, at: Date.parse(j.time_last_update_utc) };
-  }
-}
-
-/** Tipo de cambio en tiempo real: se actualiza solo cada 30 segundos y marca si subió o bajó. */
+/** Divisas e indicadores en vivo: se actualizan solos cada 30 segundos y marcan si subieron o bajaron. */
 export function FxTicker({ className }: { className?: string }) {
-  const [fx, setFx] = useState<Fx | null>(null);
-  const [prev, setPrev] = useState<Fx | null>(null);
-  const [failed, setFailed] = useState(false);
-  const last = useRef<Fx | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const tick = () =>
-      fetchFx()
-        .then((v) => {
-          if (!alive) return;
-          setPrev(last.current);
-          last.current = v;
-          setFx(v);
-          setFailed(false);
-        })
-        .catch(() => alive && setFailed(true));
-    void tick();
-    const t = setInterval(tick, 30_000);
-    return () => {
-      alive = false;
-      clearInterval(t);
-    };
-  }, []);
-  const n = (v: number) => v.toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const rows: [string, keyof Omit<Fx, "at">][] = [["Dólar", "usd"], ["Euro", "eur"], ["Dólar canadiense", "cad"]];
+  const { items, at, failed } = useIndicators();
   return (
-    <section className={cx("grid gap-3 rounded-[18px] border border-line bg-card p-5", className)} aria-label="Tipo de cambio">
+    <section id="divisas" className={cx("grid scroll-mt-24 gap-3 rounded-[18px] border border-line bg-card p-5", className)} aria-label="Divisas e indicadores">
       <p className="flex items-center gap-2 font-semibold">
-        <CurrencyDollar size={19} /> Tipo de cambio
-        {fx && <span className="ml-auto flex items-center gap-1.5 text-xs font-medium text-ok"><span className="size-2 animate-pulse rounded-full bg-ok" /> En vivo</span>}
+        <CurrencyDollar size={19} /> Divisas e indicadores
+        {items.length > 0 && <span className="ml-auto flex items-center gap-1.5 text-xs font-medium text-ok"><span className="size-2 animate-pulse rounded-full bg-ok" /> En vivo</span>}
       </p>
-      {failed && !fx ? (
-        <p className="text-sm text-ink-3">No se pudo cargar el tipo de cambio en este momento.</p>
-      ) : !fx ? (
+      {failed && !items.length ? (
+        <p className="text-sm text-ink-3">No se pudieron cargar las divisas en este momento.</p>
+      ) : !items.length ? (
         <div className="h-20 animate-pulse rounded-[10px] bg-sunk" />
       ) : (
         <>
-          <dl className="grid grid-cols-3 gap-3 lg:grid-cols-1">
-            {rows.map(([k, key]) => {
-              const d = prev ? fx[key] - prev[key] : 0;
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-1">
+            {items.map((i) => {
+              const d = i.prev !== undefined ? i.value - i.prev : 0;
               return (
-                <div key={key}>
-                  <dt className="text-xs text-ink-3">{k}</dt>
+                <div key={i.id}>
+                  <dt className="text-xs text-ink-3">{i.label}</dt>
                   <dd className="flex items-baseline gap-2 font-display text-xl font-semibold tabular">
-                    ${n(fx[key])}
-                    {Math.abs(d) >= 0.00005 && <span className={cx("text-xs font-semibold", d > 0 ? "text-bad" : "text-ok")}>{d > 0 ? "▲" : "▼"} {Math.abs(d).toFixed(4)}</span>}
+                    {formatIndicator(i)}
+                    {Math.abs(d) >= 0.00005 && i.kind === "mxn" && <span className={cx("text-xs font-semibold", d > 0 ? "text-bad" : "text-ok")}>{d > 0 ? "▲" : "▼"} {Math.abs(d).toFixed(d > 1 ? 2 : 4)}</span>}
                   </dd>
                 </div>
               );
             })}
           </dl>
-          <p className="text-xs text-ink-3" aria-live="polite">Pesos por unidad. Actualizado a las {new Date(fx.at).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}; se refresca solo cada 30 segundos. Los bancos aplican su propio tipo de cambio.</p>
+          <p className="text-xs text-ink-3" aria-live="polite">Pesos por unidad (oro y plata por onza; CETES, tasa anual). Actualizado a las {new Date(at).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}; se refresca solo cada 30 segundos. Los bancos aplican su propio tipo de cambio.</p>
         </>
       )}
     </section>
+  );
+}
+
+/** Carrusel compacto para la barra del menú: un indicador a la vez; al darle clic lleva a noticias y divisas. */
+export function FxCarousel({ className }: { className?: string }) {
+  const { items } = useIndicators();
+  const [k, setK] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setK((x) => x + 1), 3200);
+    return () => clearInterval(t);
+  }, []);
+  if (!items.length) return <span className={cx("inline-block h-8 w-44 animate-pulse rounded-full bg-sunk", className)} />;
+  const i = items[k % items.length];
+  const d = i.prev !== undefined ? i.value - i.prev : 0;
+  return (
+    <Link href="/noticias/#divisas" aria-label="Ver divisas e indicadores" className={cx("press inline-flex h-9 min-w-44 items-center gap-2 overflow-hidden rounded-full border border-line bg-card px-3.5 text-sm hover:border-ink-3", className)}>
+      <span className="size-1.5 shrink-0 animate-pulse rounded-full bg-ok" />
+      <span key={i.id} className="fx-in flex items-baseline gap-1.5 whitespace-nowrap">
+        <span className="font-semibold text-ink-2">{i.short}</span>
+        <span className="font-semibold tabular">{formatIndicator(i)}</span>
+        {Math.abs(d) >= 0.00005 && <span className={cx("text-[11px] font-semibold", d > 0 ? "text-bad" : "text-ok")}>{d > 0 ? "▲" : "▼"}</span>}
+      </span>
+    </Link>
   );
 }
 

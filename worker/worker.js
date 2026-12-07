@@ -105,6 +105,36 @@ async function fromSupabase(env, orgId) {
   };
 }
 
+// UDIS y CETES a 28 días de Banxico (SIE). La API pide un token gratuito: secreto BANXICO_TOKEN del Worker.
+// Se guarda en caché 1 hora. Sin token responde 503 y el sitio simplemente no muestra esos dos indicadores.
+async function indicadores(env, origin) {
+  if (!env.BANXICO_TOKEN) return json({ udis: null, cetes28: null, fecha: null, pendiente: "Falta BANXICO_TOKEN" }, 200, origin);
+  const cache = caches.default;
+  const key = new Request("https://umbral-agente.cache/indicadores");
+  const hit = await cache.match(key);
+  if (hit) {
+    const body = await hit.text();
+    return new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=1800", ...cors(origin) } });
+  }
+  try {
+    const r = await fetch("https://www.banxico.org.mx/SieAPIRest/service/v1/series/SP68257,SF43936/datos/oportuno", { headers: { "Bmx-Token": env.BANXICO_TOKEN, Accept: "application/json" } });
+    if (!r.ok) throw new Error(`banxico ${r.status}`);
+    const j = await r.json();
+    const get = (id) => {
+      const s = (j.bmx && j.bmx.series || []).find((x) => x.idSerie === id);
+      const d = s && s.datos && s.datos[0];
+      return d ? { v: Number(String(d.dato).replace(/,/g, "")), f: d.fecha } : null;
+    };
+    const u = get("SP68257"), c = get("SF43936");
+    const out = JSON.stringify({ udis: u && u.v > 0 ? u.v : null, cetes28: c && c.v > 0 ? c.v : null, fecha: (u && u.f) || (c && c.f) || null });
+    await cache.put(key, new Response(out, { headers: { "Cache-Control": "public, max-age=3600" } }));
+    return new Response(out, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=1800", ...cors(origin) } });
+  } catch (e) {
+    console.error("banxico", String(e).slice(0, 200));
+    return json({ error: "Banxico no respondió" }, 502, origin);
+  }
+}
+
 export default {
   async fetch(req, env) {
     if (env.ALLOWED_ORIGINS) ALLOWED = String(env.ALLOWED_ORIGINS).split(",").map((s) => s.trim()).filter(Boolean);
@@ -112,6 +142,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(origin) });
     const url = new URL(req.url);
     if (req.method === "GET" && url.pathname === "/") return json({ ok: true, service: "umbral-agente" }, 200, origin);
+    if (req.method === "GET" && url.pathname === "/indicadores") return indicadores(env, origin);
     if (req.method !== "POST" || url.pathname !== "/chat") return json({ error: "no encontrado" }, 404, origin);
     if (!ALLOWED.includes(origin)) return json({ error: "origen no permitido" }, 403, origin);
     if (limited(req.headers.get("CF-Connecting-IP") || "x")) return json({ error: "Demasiadas preguntas seguidas. Espera un minuto." }, 429, origin);
