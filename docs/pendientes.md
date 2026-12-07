@@ -1,6 +1,6 @@
 # Pendientes para salir a producción
 
-Actualizado el 25-nov-2026. Lo que se puede hacer sin decisiones de Alex o del cliente ya está hecho (ver `docs/seguridad.md`). Esto es lo que falta, ordenado por quién lo resuelve.
+Actualizado el 7-dic-2026 (token de Banxico listo). Lo que se puede hacer sin decisiones de Alex o del cliente ya está hecho (ver `docs/seguridad.md`). Esto es lo que falta, ordenado por quién lo resuelve.
 
 ## Alex (cuentas y llaves: Claude no inicia sesión ni teclea llaves)
 
@@ -9,14 +9,7 @@ Actualizado el 25-nov-2026. Lo que se puede hacer sin decisiones de Alex o del c
 3. **Variables del sitio en GitHub** (Settings → Secrets and variables → Actions → *Variables*): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` y `NEXT_PUBLIC_SITE_URL`. El workflow ya las lee; en cuanto existan, el sitio usa la base real y desaparecen los botones de prueba.
 4. **Worker del agente** (ya desplegado con la versión endurecida). Para que lea los datos de Supabase y no los del navegador, agrégale dos variables en Cloudflare (Workers → umbral-agente → Settings → Variables): `SUPABASE_URL` y `SUPABASE_ANON_KEY`. Cuando haya dominio, también `ALLOWED_ORIGINS` (por ejemplo `https://umbral.mx,https://www.umbral.mx`).
 5. **Recomendado:** una regla de *Rate Limiting* de Cloudflare sobre `umbral-agente.mattera.workers.dev/chat` (por ejemplo, 30 por minuto por IP). El freno actual vive en la memoria del Worker y se reinicia.
-6. **UDIS y CETES en el carrusel de divisas** (pedido de César, 7-dic): saca un token gratuito de la API de Banxico en https://www.banxico.org.mx/SieAPIRest/service/v1/token y guárdalo en el Worker:
-
-   ```bash
-   cd worker && npx wrangler secret put BANXICO_TOKEN
-   ```
-
-   Sin token, el carrusel muestra dólar, dólar canadiense, euro, oro y plata; con el token aparecen solos las UDIS y los CETES a 28 días.
-7. **Recomendado:** activar MFA (TOTP) para las cuentas de administrador en Supabase Auth.
+6. **Recomendado:** activar MFA (TOTP) para las cuentas de administrador en Supabase Auth.
 
 ## César / Umbral (decisiones del cliente)
 
