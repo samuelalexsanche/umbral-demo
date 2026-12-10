@@ -5,6 +5,7 @@
 // - Si existen SUPABASE_URL y SUPABASE_ANON_KEY, los datos de la desarrolladora se leen de Supabase (lo público
 //   según RLS) y se IGNORA lo que mande el navegador: nadie puede meterle otro "prompt" ni usarlo de chat gratis.
 // - Freno por IP (en memoria del Worker). Para algo más fuerte: regla de Rate Limiting de Cloudflare sobre /chat.
+import { altasRouter } from "./altas.js";
 const DEFAULT_ALLOWED = ["https://samuelalexsanche.github.io", "http://localhost:3000", "http://localhost:4322", "http://localhost:4324"];
 let ALLOWED = DEFAULT_ALLOWED;
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -12,7 +13,7 @@ const hits = new Map();
 
 const cors = (origin) => ({
   "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : ALLOWED[0],
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
   "Vary": "Origin",
 });
@@ -143,6 +144,8 @@ export default {
     const url = new URL(req.url);
     if (req.method === "GET" && url.pathname === "/") return json({ ok: true, service: "umbral-agente" }, 200, origin);
     if (req.method === "GET" && url.pathname === "/indicadores") return indicadores(env, origin);
+    const alt = await altasRouter(req, env, url, json, origin, ALLOWED);
+    if (alt) return alt;
     if (req.method !== "POST" || url.pathname !== "/chat") return json({ error: "no encontrado" }, 404, origin);
     if (!ALLOWED.includes(origin)) return json({ error: "origen no permitido" }, 403, origin);
     if (limited(req.headers.get("CF-Connecting-IP") || "x")) return json({ error: "Demasiadas preguntas seguidas. Espera un minuto." }, 429, origin);

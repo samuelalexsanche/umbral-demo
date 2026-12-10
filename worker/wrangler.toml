@@ -4,3 +4,8 @@ compatibility_date = "2026-09-01"
 
 [ai]
 binding = "AI"
+
+[[d1_databases]]
+binding = "ALTAS"
+database_name = "umbral-altas"
+database_id = "86c7316e-06a1-4c27-8af7-aafa23e90e60"
