@@ -146,8 +146,8 @@ export default function PanelShell({ children }: { children: ReactNode }) {
 
 function UserBox({ me, onOut }: { me: User; onOut: () => void }) {
   return (
-    <div className="grid gap-2 border-t border-line pt-4">
-      <div className="flex items-center gap-2.5 px-1">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 border-t border-line pt-4">
+      <div className="flex min-w-0 items-center gap-2.5 px-1" title={me.name}>
         <Avatar name={me.name} size={36} />
         <div className="min-w-0 text-sm"><p className="truncate font-semibold">{me.name}</p><p className="truncate text-ink-3">{roleLabel(me)}</p></div>
       </div>
