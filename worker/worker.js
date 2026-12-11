@@ -148,7 +148,18 @@ export default {
     if (alt) return alt;
     if (req.method !== "POST" || url.pathname !== "/chat") return json({ error: "no encontrado" }, 404, origin);
     if (!ALLOWED.includes(origin)) return json({ error: "origen no permitido" }, 403, origin);
-    if (limited(req.headers.get("CF-Connecting-IP") || "x")) return json({ error: "Demasiadas preguntas seguidas. Espera un minuto." }, 429, origin);
+    const ip = req.headers.get("CF-Connecting-IP") || "x";
+    // Freno exacto y compartido: contador por IP y minuto en D1 (20 preguntas por minuto).
+    if (env.ALTAS) {
+      try {
+        const min = Math.floor(Date.now() / 60000);
+        await env.ALTAS.prepare("CREATE TABLE IF NOT EXISTS chat_hits (ip TEXT NOT NULL, minuto INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (ip, minuto))").run();
+        const r = await env.ALTAS.prepare("INSERT INTO chat_hits (ip, minuto, n) VALUES (?, ?, 1) ON CONFLICT(ip, minuto) DO UPDATE SET n = n + 1 RETURNING n").bind(ip, min).first();
+        if (Math.random() < 0.02) await env.ALTAS.prepare("DELETE FROM chat_hits WHERE minuto < ?").bind(min - 5).run();
+        if (r && r.n > 20) return json({ error: "Demasiadas preguntas seguidas. Espera un minuto." }, 429, origin);
+      } catch (e) { console.error("freno", String(e).slice(0, 200)); }
+    }
+    if (limited(ip)) return json({ error: "Demasiadas preguntas seguidas. Espera un minuto." }, 429, origin);
 
     const text = await req.text();
     if (text.length > 60000) return json({ error: "Solicitud demasiado grande" }, 413, origin);
