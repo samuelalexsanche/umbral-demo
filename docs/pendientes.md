@@ -6,8 +6,7 @@ Actualizado el 7-dic-2026 (token de Banxico listo). Lo que se puede hacer sin de
 
 Hecho el 11-dic-2026: proyecto de Supabase `jwzcnqtcpysmsqbeibcv` con las 3 migraciones, prueba de permisos 51/51, función `admin-users`, primer administrador, variables en GitHub y en el Worker, y datos iniciales cargados. Cuando haya dominio: cambiar `ALLOWED_ORIGIN`, Site URL de Supabase y agregar `ALLOWED_ORIGINS` al Worker.
 
-1. **Recomendado:** una regla de *Rate Limiting* de Cloudflare sobre `umbral-agente.mattera.workers.dev/chat` (por ejemplo, 30 por minuto por IP). El freno actual vive en la memoria del Worker y se reinicia.
-2. **Recomendado:** activar MFA (TOTP) para las cuentas de administrador en Supabase Auth.
+Freno del chat (20 por minuto por IP, contador en D1) y verificación en dos pasos del administrador: hechos el 11-dic-2026.
 
 ## César / Umbral (decisiones del cliente)
 
