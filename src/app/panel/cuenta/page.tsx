@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { REMOTE } from "@/lib/backend";
 import { toast } from "sonner";
-import { changePassword, passwordProblem, roleLabel, updateUser, useDB, useSessionUser } from "@/lib/db";
+import { changePassword, mfaConfirm, mfaDisable, mfaEnroll, mfaStatus, passwordProblem, roleLabel, updateUser, useDB, useSessionUser } from "@/lib/db";
 import { Avatar, Button, Field, Input, Textarea } from "@/components/ui";
 import { PageHead } from "@/components/panel/Shell";
 
@@ -58,6 +59,77 @@ export default function Cuenta() {
         <Field label="Confírmala" htmlFor="pw-b" error={err}><Input id="pw-b" type="password" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} aria-invalid={!!err} /></Field>
         <Button type="submit">Guardar</Button>
       </form>
+      {REMOTE && <DosPasos admin={me.role === "superadmin"} />}
     </div>
+  );
+}
+
+function DosPasos({ admin }: { admin: boolean }) {
+  const [st, setSt] = useState<{ enabled: boolean; factorId?: string } | null>(null);
+  const [alta, setAlta] = useState<{ factorId: string; qr: string; secret: string } | null>(null);
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { mfaStatus().then(setSt); }, []);
+  if (!st) return null;
+  async function empezar() {
+    setBusy(true); setErr("");
+    const r = await mfaEnroll();
+    setBusy(false);
+    if (!r.ok) return setErr(r.error);
+    setAlta(r);
+  }
+  async function confirmar(e: React.FormEvent) {
+    e.preventDefault();
+    if (!alta) return;
+    setBusy(true);
+    const r = await mfaConfirm(alta.factorId, code);
+    setBusy(false);
+    if (!r.ok) return setErr(r.error ?? "");
+    setAlta(null); setCode(""); setErr("");
+    setSt(await mfaStatus());
+    toast.success("Verificación en dos pasos activada");
+  }
+  async function quitar() {
+    if (!st?.factorId || !confirm("¿Desactivar la verificación en dos pasos? Tu cuenta quedará protegida solo con la contraseña.")) return;
+    const r = await mfaDisable(st.factorId);
+    if (!r.ok) return toast.error(r.error ?? "No se pudo desactivar.");
+    setSt(await mfaStatus());
+    toast.success("Verificación en dos pasos desactivada");
+  }
+  return (
+    <section className="grid gap-4 rounded-[14px] border border-line bg-card p-6">
+      <h2 className="font-display text-lg font-semibold">Verificación en dos pasos</h2>
+      {st.enabled ? (
+        <>
+          <p className="text-sm text-ok">Activada. Al entrar se te pedirá el código de 6 dígitos de tu app.</p>
+          <Button variant="outline" onClick={quitar}>Desactivar</Button>
+        </>
+      ) : alta ? (
+        <form onSubmit={confirmar} className="grid gap-4">
+          <ol className="grid list-decimal gap-1 pl-5 text-sm text-ink-2">
+            <li>Abre Google Authenticator, 1Password o Authy en tu celular.</li>
+            <li>Agrega una cuenta y escanea este código.</li>
+            <li>Escribe aquí el código de 6 dígitos que te muestra.</li>
+          </ol>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={alta.qr} alt="Código QR para tu app de autenticación" width={200} height={200} className="justify-self-center rounded-[10px] bg-white p-2" />
+          <p className="text-center text-xs text-ink-3">¿No puedes escanear? Escribe esta clave en la app: <code className="select-all break-all rounded bg-sunk px-1.5 py-0.5 font-semibold text-ink">{alta.secret}</code></p>
+          <Field label="Código de 6 dígitos" htmlFor="mfa-c" error={err}>
+            <Input id="mfa-c" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} aria-invalid={!!err} className="text-center font-semibold tracking-[0.4em] tabular" />
+          </Field>
+          <Button type="submit" disabled={busy}>{busy ? "Verificando…" : "Activar"}</Button>
+        </form>
+      ) : (
+        <>
+          <p className="text-sm text-ink-2">
+            Además de tu contraseña, al entrar se te pedirá un código de tu celular. Así, aunque alguien conozca tu contraseña, no puede entrar.
+            {admin && <strong className="text-ink"> Muy recomendado para administradores.</strong>}
+          </p>
+          {err && <p className="text-sm text-bad">{err}</p>}
+          <Button onClick={empezar} disabled={busy}>Activar verificación en dos pasos</Button>
+        </>
+      )}
+    </section>
   );
 }

@@ -1,11 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ShieldCheck, Buildings, UserCircle, UserPlus } from "@phosphor-icons/react";
 import { REMOTE } from "@/lib/backend";
 import { SEED } from "@/lib/seed";
-import { login, loginAs, roleLabel, useDB } from "@/lib/db";
+import { login, loginAs, logout, mfaPending, roleLabel, useDB, verifyMfa } from "@/lib/db";
 import { Button, Field, Input, OrgLogo } from "@/components/ui";
 
 const QUICK = [
@@ -22,14 +22,39 @@ export default function Page() {
   const [pass, setPass] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mfa, setMfa] = useState(false);
+  const [code, setCode] = useState("");
+  // Si se recargó la página a medio inicio de sesión, se retoma en el paso del código.
+  useEffect(() => {
+    if (REMOTE) mfaPending().then((p) => p && setMfa(true));
+  }, []);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const r = await login(email, pass);
+    const r = mfa ? await verifyMfa(code) : await login(email, pass);
     setBusy(false);
-    if (!r.ok) return setError(r.error);
+    if (!r.ok) {
+      if (r.mfa) { setMfa(true); setPass(""); }
+      return setError(r.error);
+    }
     router.push(r.user.role === "asesor" ? "/panel/portal/" : "/panel/");
   }
+  if (mfa)
+    return (
+      <div className="mx-auto grid max-w-[480px] px-4 py-12">
+        <form onSubmit={submit} className="grid gap-5 rounded-[18px] border border-line bg-card p-6 sm:p-8">
+          <div>
+            <h1 className="font-display text-3xl font-semibold tracking-tight">Verificación en dos pasos</h1>
+            <p className="mt-2 text-ink-2">Abre tu app de autenticación (Google Authenticator, 1Password, Authy…) y escribe el código de 6 dígitos de Umbral.</p>
+          </div>
+          <Field label="Código" htmlFor="l-c" error={error}>
+            <Input id="l-c" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={7} value={code} onChange={(e) => setCode(e.target.value)} aria-invalid={!!error} className="text-center font-semibold tracking-[0.4em] tabular" />
+          </Field>
+          <Button type="submit" size="lg" disabled={busy}>{busy ? "Verificando…" : "Verificar"}</Button>
+          <button type="button" className="text-sm text-ink-3 hover:text-ink" onClick={async () => { await logout(); setMfa(false); setCode(""); setError(""); }}>Entrar con otra cuenta</button>
+        </form>
+      </div>
+    );
   return (
     <div className="mx-auto grid max-w-[1200px] gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[0.9fr_1.1fr]">
       <form onSubmit={submit} className="grid content-start gap-5 rounded-[18px] border border-line bg-card p-6 sm:p-8">

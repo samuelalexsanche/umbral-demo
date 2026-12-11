@@ -41,6 +41,10 @@ Deno.serve(async (req) => {
   if (!who.user) return json({ ok: false, error: "Sesión no válida" }, 401);
   const { data: me } = await service.from("profiles").select("role, active").eq("id", who.user.id).single();
   if (!me || me.role !== "superadmin" || !me.active) return json({ ok: false, error: "Solo el administrador general da de alta usuarios." }, 403);
+  // Si el administrador activó la verificación en dos pasos, la sesión debe haberla pasado (aal2).
+  const { data: factors } = await service.auth.admin.mfa.listFactors({ userId: who.user.id });
+  const aal = (() => { try { return JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).aal; } catch { return ""; } })();
+  if ((factors?.factors ?? []).some((f) => f.status === "verified") && aal !== "aal2") return json({ ok: false, error: "Confirma tu código de verificación en dos pasos para continuar." }, 403);
 
   let body: { action: string; user?: NewUser; applicationId?: string; tipo?: "interno" | "externo"; email?: string };
   try {

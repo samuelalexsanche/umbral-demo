@@ -58,14 +58,15 @@ function hydrate(): Promise<void> {
     if (!authWired) {
       authWired = true;
       sb().auth.onAuthStateChange((event) => {
-        if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
+        if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED" || event === "MFA_CHALLENGE_VERIFIED") {
           hydrating = null;
           void hydrate();
         }
       });
     }
     const { data } = await sb().auth.getSession();
-    const uidNow = data.session?.user.id ?? null;
+    // Una sesión que aún no pasó la verificación en dos pasos no cuenta como sesión iniciada.
+    const uidNow = data.session && !(await mfaPending()) ? data.session.user.id : null;
     try {
       const rows = await loadAll();
       cache = { ...EMPTY, ...rows };
@@ -201,7 +202,7 @@ export function useSessionUser(): User | null {
   return u && u.active ? u : null;
 }
 
-type LoginResult = { ok: true; user: User } | { ok: false; error: string };
+type LoginResult = { ok: true; user: User } | { ok: false; error: string; mfa?: boolean };
 
 // Freno de intentos en este navegador: tras 5 fallos seguidos espera 1 minuto.
 // El freno real lo pone Supabase Auth (límite por IP); este evita martillar desde la pantalla.
@@ -216,6 +217,82 @@ const failed = (): LoginResult => {
   return { ok: false, error: "El correo o la contraseña no coinciden." };
 };
 
+async function finishLogin(uid: string): Promise<LoginResult> {
+  await refresh();
+  const u = load().users.find((x) => x.id === uid);
+  if (!u || !u.active) {
+    await sb().auth.signOut();
+    return { ok: false, error: "Esta cuenta está desactivada o no tiene perfil. Pide ayuda al administrador." };
+  }
+  const org = u.orgId ? load().orgs.find((o) => o.id === u.orgId) : null;
+  if (org && org.status === "suspendida") {
+    await sb().auth.signOut();
+    return { ok: false, error: `${org.name} está suspendida en la plataforma.` };
+  }
+  return { ok: true, user: u };
+}
+
+/* ─── Verificación en dos pasos (TOTP) ─────────────────────── */
+/** true si la cuenta tiene un factor verificado y la sesión aún no pasó el segundo paso. */
+export async function mfaPending(): Promise<boolean> {
+  if (!REMOTE) return false;
+  const { data } = await sb().auth.mfa.getAuthenticatorAssuranceLevel();
+  return !!data && data.nextLevel === "aal2" && data.currentLevel !== "aal2";
+}
+
+/** Segundo paso del inicio de sesión: valida el código de 6 dígitos. */
+export async function verifyMfa(code: string): Promise<LoginResult> {
+  if (Date.now() < lockedUntil) return { ok: false, mfa: true, error: "Demasiados intentos. Espera un minuto e intenta de nuevo." };
+  code = code.replace(/\D/g, "");
+  if (code.length !== 6) return { ok: false, mfa: true, error: "Escribe los 6 dígitos de tu app." };
+  const { data: f } = await sb().auth.mfa.listFactors();
+  const factor = f?.totp.find((x) => x.status === "verified");
+  if (!factor) return { ok: false, error: "No hay verificación en dos pasos activa en esta cuenta." };
+  const { data: u } = await sb().auth.getUser();
+  const { error } = await sb().auth.mfa.challengeAndVerify({ factorId: factor.id, code });
+  if (error || !u.user) {
+    const r = failed();
+    return { ok: false, mfa: true, error: r.ok ? "" : "El código no es correcto o ya venció. Usa el que aparece ahora en tu app." };
+  }
+  fails = 0;
+  return finishLogin(u.user.id);
+}
+
+/** Estado de la verificación en dos pasos del usuario actual. */
+export async function mfaStatus(): Promise<{ enabled: boolean; factorId?: string }> {
+  if (!REMOTE) return { enabled: false };
+  const { data } = await sb().auth.mfa.listFactors();
+  const f = data?.totp.find((x) => x.status === "verified");
+  return { enabled: !!f, factorId: f?.id };
+}
+
+/** Paso 1 de la activación: devuelve el QR (SVG) y la clave para escribirla a mano. */
+export async function mfaEnroll(): Promise<{ ok: true; factorId: string; qr: string; secret: string } | { ok: false; error: string }> {
+  const { data: list } = await sb().auth.mfa.listFactors();
+  for (const f of list?.all ?? []) if (f.status !== "verified") await sb().auth.mfa.unenroll({ factorId: f.id });
+  const { data, error } = await sb().auth.mfa.enroll({ factorType: "totp", friendlyName: `Umbral ${new Date().toISOString().slice(0, 10)}` });
+  if (error || !data) return { ok: false, error: "No se pudo iniciar la activación. Intenta de nuevo." };
+  return { ok: true, factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+}
+
+/** Paso 2 de la activación: confirma con el primer código de la app. */
+export async function mfaConfirm(factorId: string, code: string): Promise<{ ok: boolean; error?: string }> {
+  code = code.replace(/\D/g, "");
+  if (code.length !== 6) return { ok: false, error: "Escribe los 6 dígitos de tu app." };
+  const { error } = await sb().auth.mfa.challengeAndVerify({ factorId, code });
+  if (error) return { ok: false, error: "El código no es correcto. Usa el que aparece ahora en tu app." };
+  await refresh();
+  return { ok: true };
+}
+
+/** Desactiva la verificación (requiere sesión que ya pasó el segundo paso). */
+export async function mfaDisable(factorId: string): Promise<{ ok: boolean; error?: string }> {
+  const { error } = await sb().auth.mfa.unenroll({ factorId });
+  if (error) return { ok: false, error: "No se pudo desactivar. Vuelve a entrar con tu código e intenta de nuevo." };
+  await refresh();
+  return { ok: true };
+}
+
 export async function login(email: string, password: string): Promise<LoginResult> {
   if (Date.now() < lockedUntil) return { ok: false, error: "Demasiados intentos. Espera un minuto e intenta de nuevo." };
   email = cleanEmail(email);
@@ -224,19 +301,10 @@ export async function login(email: string, password: string): Promise<LoginResul
     const { data, error } = await sb().auth.signInWithPassword({ email, password });
     if (error || !data.user) return failed();
     fails = 0;
-    await refresh();
-    const u = load().users.find((x) => x.id === data.user.id);
-    if (!u || !u.active) {
-      await sb().auth.signOut();
-      return { ok: false, error: "Esta cuenta está desactivada o no tiene perfil. Pide ayuda al administrador." };
-    }
-    const org = u.orgId ? load().orgs.find((o) => o.id === u.orgId) : null;
-    if (org && org.status === "suspendida") {
-      await sb().auth.signOut();
-      return { ok: false, error: `${org.name} está suspendida en la plataforma.` };
-    }
-    return { ok: true, user: u };
+    if (await mfaPending()) return { ok: false, mfa: true, error: "" };
+    return finishLogin(data.user.id);
   }
+
   const u = load().users.find((x) => x.email.toLowerCase() === email);
   if (!u || u.password !== password) return failed();
   fails = 0;
