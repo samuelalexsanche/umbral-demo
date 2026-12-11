@@ -4,12 +4,10 @@ Actualizado el 7-dic-2026 (token de Banxico listo). Lo que se puede hacer sin de
 
 ## Alex (cuentas y llaves: Claude no inicia sesión ni teclea llaves)
 
-1. **Crear el proyecto de Supabase de producción** y seguir `docs/supabase.md`: desactivar registro, reglas de contraseña (10 caracteres, letras y números), `db push` de las 3 migraciones, `functions deploy admin-users`, `ALLOWED_ORIGIN` con el dominio y el primer administrador.
-2. **Correr la prueba de permisos** contra ese proyecto antes de cargar datos reales. Debe dar 51 de 51.
-3. **Variables del sitio en GitHub** (Settings → Secrets and variables → Actions → *Variables*): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` y `NEXT_PUBLIC_SITE_URL`. El workflow ya las lee; en cuanto existan, el sitio usa la base real y desaparecen los botones de prueba.
-4. **Worker del agente** (ya desplegado con la versión endurecida). Para que lea los datos de Supabase y no los del navegador, agrégale dos variables en Cloudflare (Workers → umbral-agente → Settings → Variables): `SUPABASE_URL` y `SUPABASE_ANON_KEY`. Cuando haya dominio, también `ALLOWED_ORIGINS` (por ejemplo `https://umbral.mx,https://www.umbral.mx`).
-5. **Recomendado:** una regla de *Rate Limiting* de Cloudflare sobre `umbral-agente.mattera.workers.dev/chat` (por ejemplo, 30 por minuto por IP). El freno actual vive en la memoria del Worker y se reinicia.
-6. **Recomendado:** activar MFA (TOTP) para las cuentas de administrador en Supabase Auth.
+Hecho el 11-dic-2026: proyecto de Supabase `jwzcnqtcpysmsqbeibcv` con las 3 migraciones, prueba de permisos 51/51, función `admin-users`, primer administrador, variables en GitHub y en el Worker, y datos iniciales cargados. Cuando haya dominio: cambiar `ALLOWED_ORIGIN`, Site URL de Supabase y agregar `ALLOWED_ORIGINS` al Worker.
+
+1. **Recomendado:** una regla de *Rate Limiting* de Cloudflare sobre `umbral-agente.mattera.workers.dev/chat` (por ejemplo, 30 por minuto por IP). El freno actual vive en la memoria del Worker y se reinicia.
+2. **Recomendado:** activar MFA (TOTP) para las cuentas de administrador en Supabase Auth.
 
 ## César / Umbral (decisiones del cliente)
 
